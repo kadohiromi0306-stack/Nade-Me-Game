@@ -13,9 +13,8 @@ public class AudioSettings : MonoBehaviour
     [SerializeField] private Slider seSlider;
     [SerializeField] private TMP_Text seText;
 
-    void Start()
+    private void Start()
     {
-        // スライダーの初期設定
         bgmSlider.minValue = 0;
         bgmSlider.maxValue = 100;
         bgmSlider.wholeNumbers = true;
@@ -24,11 +23,18 @@ public class AudioSettings : MonoBehaviour
         seSlider.maxValue = 100;
         seSlider.wholeNumbers = true;
 
-        // 初期値
-        bgmSlider.value = 100;
-        seSlider.value = 100;
+        // 保存データがあれば復元、なければ100
+        if (GameStateData.HasSavedData)
+        {
+            bgmSlider.value = GameStateData.BGMVolume;
+            seSlider.value = GameStateData.SEVolume;
+        }
+        else
+        {
+            bgmSlider.value = 100;
+            seSlider.value = 100;
+        }
 
-        // 数値表示を更新
         bgmSlider.onValueChanged.AddListener(UpdateBGM);
         seSlider.onValueChanged.AddListener(UpdateSE);
 
@@ -36,13 +42,15 @@ public class AudioSettings : MonoBehaviour
         UpdateSE(seSlider.value);
     }
 
-    void UpdateBGM(float value)
+    private void UpdateBGM(float value)
     {
         bgmText.text = Mathf.RoundToInt(value) + "%";
+        GameStateData.BGMVolume = value;
     }
 
-    void UpdateSE(float value)
+    private void UpdateSE(float value)
     {
         seText.text = Mathf.RoundToInt(value) + "%";
+        GameStateData.SEVolume = value;
     }
 }

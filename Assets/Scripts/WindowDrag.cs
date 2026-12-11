@@ -6,21 +6,59 @@ public class WindowDrag : MonoBehaviour,
     IDragHandler,
     IPointerDownHandler
 {
-    [SerializeField]
-    private RectTransform window;
+    [Header("ウィンドウ")]
+    [SerializeField] private RectTransform window;
 
-    // クリックしたら最前面にする
+    [Header("保存設定")]
+    [SerializeField] private string saveId = "MainWindow";
+
+    private void Start()
+    {
+        if (GameStateData.HasSavedData)
+        {
+            RestoreState();
+        }
+        else
+        {
+            SaveState();
+        }
+    }
+
+    // Scene移動前に保存
+    public void SaveState()
+    {
+        if (window == null) return;
+
+        GameStateData.SaveDrag(
+            saveId,
+            window.position,
+            window.GetSiblingIndex()
+        );
+    }
+
+    // Scene復帰時に復元
+    public void RestoreState()
+    {
+        if (window == null) return;
+
+        if (GameStateData.TryLoadDrag(
+            saveId, out GameStateData.DragData data))
+        {
+            window.position = data.position;
+            window.SetSiblingIndex(data.siblingIndex);
+
+            ClampWindowPosition();
+        }
+    }
+
     public void OnPointerDown(PointerEventData eventData)
     {
         window.SetAsLastSibling();
     }
 
-    // ドラッグで移動
     public void OnDrag(PointerEventData eventData)
     {
         window.position += (Vector3)eventData.delta;
-
-        // 画面外に出ないように制限
         ClampWindowPosition();
     }
 
@@ -37,19 +75,11 @@ public class WindowDrag : MonoBehaviour,
         float offsetX = 0f;
         float offsetY = 0f;
 
-        // 左端
-        if (minX < 0)
-            offsetX = -minX;
-
-        // 右端
+        if (minX < 0) offsetX = -minX;
         if (maxX > Screen.width)
             offsetX = Screen.width - maxX;
 
-        // 下端
-        if (minY < 0)
-            offsetY = -minY;
-
-        // 上端
+        if (minY < 0) offsetY = -minY;
         if (maxY > Screen.height)
             offsetY = Screen.height - maxY;
 

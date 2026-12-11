@@ -2,6 +2,8 @@
 using UnityEngine;
 using TMPro;
 using System.Collections;
+using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 public class AffectionSystem : MonoBehaviour
 {
@@ -20,34 +22,78 @@ public class AffectionSystem : MonoBehaviour
     [SerializeField] private float shrinkScale = 0.85f;
     [SerializeField] private float animationDuration = 0.12f;
 
+    [Header("ハートゲージ")]
+    [SerializeField] private Image[] heartFills;
+
+    [Header("ゲージ切り替え")]
+    [SerializeField] private GameObject normalGauge;
+    [SerializeField] private GameObject negativeGauge;
+
+    [Header("マイナス用ハート")]
+    [SerializeField] private Image[] negativeHeartFills;
+
+    [Header("ミニゲーム解放")]
+    [SerializeField] private GameObject miniGameButton;
+    [SerializeField] private float unlockAffection = 50f;
+
     private Vector3 originalScale;
     private Coroutine scaleCoroutine;
     private int previousValue;
 
+    private bool miniGameUnlocked = false;
+
     private void Start()
     {
         originalScale = affectionText.transform.localScale;
+
+        // 保存データがあれば復元
+        if (GameStateData.HasSavedData)
+        {
+            affection = GameStateData.Affection;
+            miniGameUnlocked = GameStateData.MiniGameUnlocked;
+        }
+        else
+        {
+            miniGameUnlocked = affection >= unlockAffection;
+        }
+
         previousValue = Mathf.FloorToInt(affection);
+
         UpdateText();
+        UpdateHeartFills();
+        miniGameButton.SetActive(miniGameUnlocked);
     }
 
     private void Update()
     {
-        if (Input.GetKey(increaseKey))
-            affection += changeSpeed * Time.deltaTime;
+        if (miniGameUnlocked)
+            return;
 
-        if (Input.GetKey(decreaseKey))
-            affection -= changeSpeed * Time.deltaTime;
+        if (Keyboard.current == null)
+            return;
 
-        affection = Mathf.Clamp(affection, -100f, 100f);
+        if (Keyboard.current.spaceKey.isPressed)
+            AddAffection(changeSpeed * Time.deltaTime);
+
+        if (Keyboard.current.zKey.isPressed)
+            AddAffection(-changeSpeed * Time.deltaTime);
+    }
+
+    public void AddAffection(float amount)
+    {
+        if (miniGameUnlocked)
+            return;
+
+        affection = Mathf.Clamp(affection + amount, -100f, 100f);
+
+        UpdateHeartFills();
+        UpdateMiniGameUnlock();
 
         int currentValue = Mathf.FloorToInt(affection);
 
-        // 整数部分が変化したときだけ反応
         if (currentValue != previousValue)
         {
             previousValue = currentValue;
-
             UpdateText();
 
             if (scaleCoroutine != null)
@@ -55,6 +101,22 @@ public class AffectionSystem : MonoBehaviour
 
             scaleCoroutine = StartCoroutine(ScaleAnimation());
         }
+    }
+
+    private void UpdateMiniGameUnlock()
+    {
+        if (!miniGameUnlocked && affection >= unlockAffection)
+        {
+            miniGameUnlocked = true;
+            miniGameButton.SetActive(true);
+        }
+    }
+
+    // 保存処理
+    public void SaveState()
+    {
+        GameStateData.Affection = affection;
+        GameStateData.MiniGameUnlocked = miniGameUnlocked;
     }
 
     private void UpdateText()
@@ -69,7 +131,6 @@ public class AffectionSystem : MonoBehaviour
 
         float timer = 0f;
 
-        // 縮小
         while (timer < halfDuration)
         {
             timer += Time.deltaTime;
@@ -83,7 +144,6 @@ public class AffectionSystem : MonoBehaviour
 
         timer = 0f;
 
-        // 元のサイズに戻る
         while (timer < halfDuration)
         {
             timer += Time.deltaTime;
@@ -97,5 +157,31 @@ public class AffectionSystem : MonoBehaviour
 
         affectionText.transform.localScale = originalScale;
         scaleCoroutine = null;
+    }
+
+    private void UpdateHeartFills()
+    {
+        float positive = Mathf.Clamp01(affection / 100f);
+        float positiveTotal = positive * heartFills.Length;
+
+        for (int i = 0; i < heartFills.Length; i++)
+        {
+            heartFills[i].fillAmount =
+                Mathf.Clamp01(positiveTotal - i);
+        }
+
+        float negative = Mathf.Clamp01(-affection / 100f);
+        float negativeTotal = negative * negativeHeartFills.Length;
+
+        for (int i = 0; i < negativeHeartFills.Length; i++)
+        {
+            int reverseIndex = negativeHeartFills.Length - 1 - i;
+
+            negativeHeartFills[reverseIndex].fillAmount =
+                Mathf.Clamp01(negativeTotal - i);
+        }
+
+        normalGauge.SetActive(affection >= 0f);
+        negativeGauge.SetActive(affection < 0f);
     }
 }

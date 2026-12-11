@@ -1,9 +1,9 @@
 
 using UnityEngine;
-using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using System.Collections;
 
-public class HeartSpawner : MonoBehaviour, IPointerClickHandler
+public class HeartSpawner : MonoBehaviour
 {
     [Header("ハート")]
     [SerializeField] private GameObject heartPrefab;
@@ -23,97 +23,161 @@ public class HeartSpawner : MonoBehaviour, IPointerClickHandler
     [Header("複数出現")]
     [SerializeField] private float multipleChance = 0.2f;
 
-    public void OnPointerClick(PointerEventData eventData)
+    [Header("撫でる設定")]
+    [SerializeField] private float spawnInterval = 0.12f;
+
+    private RectTransform touchArea;
+    private Camera uiCamera;
+    private Coroutine spawnCoroutine;
+    private bool wasTouching;
+
+    private void Start()
     {
-        Vector2 localPosition;
+        touchArea = GetComponent<RectTransform>();
+
+        Canvas canvas = GetComponentInParent<Canvas>();
+
+        if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+        {
+            uiCamera = canvas.worldCamera;
+        }
+    }
+
+    private void Update()
+    {
+        bool isPressed = false;
+        Vector2 pointerPosition = Vector2.zero;
+
+        // マウス
+        if (Mouse.current != null)
+        {
+            isPressed = Mouse.current.leftButton.isPressed;
+            pointerPosition = Mouse.current.position.ReadValue();
+        }
+
+        // タッチ
+        if (Touchscreen.current != null &&
+            Touchscreen.current.primaryTouch.press.isPressed)
+        {
+            isPressed = true;
+            pointerPosition =
+                Touchscreen.current.primaryTouch.position.ReadValue();
+        }
+
+        bool isInside = RectTransformUtility.RectangleContainsScreenPoint(
+            touchArea,
+            pointerPosition,
+            uiCamera
+        );
+
+        bool isTouching =
+            !CharacterTouchExpression.IsSmiling &&
+            isPressed &&
+            isInside;
+
+        if (isTouching && !wasTouching)
+        {
+            spawnCoroutine = StartCoroutine(SpawnWhileTouching());
+        }
+        else if (!isTouching && wasTouching)
+        {
+            if (spawnCoroutine != null)
+            {
+                StopCoroutine(spawnCoroutine);
+                spawnCoroutine = null;
+            }
+        }
+
+        wasTouching = isTouching;
+    }
+
+    private IEnumerator SpawnWhileTouching()
+    {
+        while (true)
+        {
+            Vector2 screenPosition = GetPointerPosition();
+            SpawnHeart(screenPosition);
+
+            yield return new WaitForSeconds(spawnInterval);
+        }
+    }
+
+    private Vector2 GetPointerPosition()
+    {
+        if (Touchscreen.current != null &&
+            Touchscreen.current.primaryTouch.press.isPressed)
+        {
+            return Touchscreen.current.primaryTouch.position.ReadValue();
+        }
+
+        if (Mouse.current != null)
+        {
+            return Mouse.current.position.ReadValue();
+        }
+
+        return Vector2.zero;
+    }
+
+    private void SpawnHeart(Vector2 screenPosition)
+    {
+        if (heartPrefab == null || canvasRect == null)
+            return;
 
         RectTransformUtility.ScreenPointToLocalPointInRectangle(
             canvasRect,
-            eventData.position,
-            eventData.pressEventCamera,
-            out localPosition
+            screenPosition,
+            uiCamera,
+            out Vector2 localPosition
         );
 
         int count = Random.value < multipleChance ? 3 : 1;
 
         for (int i = 0; i < count; i++)
         {
-            SpawnHeart(localPosition);
+            GameObject heart = Instantiate(heartPrefab, canvasRect);
+
+            RectTransform rect = heart.GetComponent<RectTransform>();
+
+            rect.anchoredPosition = localPosition;
+
+            float size = Random.Range(minSize, maxSize);
+            rect.localScale = Vector3.one * size;
+
+            StartCoroutine(HeartAnimation(heart));
         }
     }
 
-    private void SpawnHeart(Vector2 position)
+    private IEnumerator HeartAnimation(GameObject heart)
     {
-        GameObject heart = Instantiate(heartPrefab, canvasRect);
-
         RectTransform rect = heart.GetComponent<RectTransform>();
 
-        rect.anchoredPosition = position;
-
-        float size = Random.Range(minSize, maxSize);
-        rect.localScale = Vector3.zero;
-
-        float angle = Random.Range(35f, 145f);
-
-        if (Random.value < 0.5f)
-            angle = 180f - angle;
-
-        Vector2 direction = new Vector2(
-            Mathf.Cos(angle * Mathf.Deg2Rad),
-            Mathf.Sin(angle * Mathf.Deg2Rad)
-        );
-
         float speed = Random.Range(minSpeed, maxSpeed);
-
-        // ★ これが抜けていた！
-        StartCoroutine(HeartAnimation(
-            heart, rect, direction, speed, size
-        ));
-    }
-
-    private IEnumerator HeartAnimation(
-        GameObject heart,
-        RectTransform rect,
-        Vector2 direction,
-        float speed,
-        float size)
-    {
-        CanvasGroup group = heart.GetComponent<CanvasGroup>();
-
-        if (group == null)
-            group = heart.AddComponent<CanvasGroup>();
-
-        Vector3 targetScale = Vector3.one * size;
+        Vector2 direction = Random.insideUnitCircle.normalized;
 
         float timer = 0f;
 
         while (timer < duration)
         {
+            if (heart == null)
+                yield break;
+
             timer += Time.deltaTime;
 
-            float t = Mathf.Clamp01(timer / duration);
+            rect.anchoredPosition += direction * speed * Time.deltaTime;
 
-            // ポンッと大きくなる
-            float pop = Mathf.Sin(
-                Mathf.Min(t * 2f, 1f) * Mathf.PI * 0.5f
-            );
+            float alpha = 1f - timer / duration;
 
-            rect.localScale = Vector3.Lerp(
-                Vector3.zero,
-                targetScale,
-                pop
-            );
+            CanvasGroup group = heart.GetComponent<CanvasGroup>();
 
-            // ランダムな方向へ飛び散る
-            rect.anchoredPosition +=
-                direction * speed * Time.deltaTime;
-
-            // 徐々に透明になる
-            group.alpha = 1f - t;
+            if (group != null)
+            {
+                group.alpha = alpha;
+            }
 
             yield return null;
         }
 
-        Destroy(heart);
+        if (heart != null)
+            Destroy(heart);
     }
 }

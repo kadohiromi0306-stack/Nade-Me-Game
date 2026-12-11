@@ -20,6 +20,9 @@ public class WindowClose : MonoBehaviour,
     [SerializeField] private Image normalImage;
     [SerializeField] private Image hoverImage;
 
+    [Header("開く処理")]
+    [SerializeField] private WindowOpen openController;
+
     [Header("アニメーション")]
     [SerializeField] private float closeDuration = 0.4f;
 
@@ -28,49 +31,59 @@ public class WindowClose : MonoBehaviour,
     [SerializeField] private AudioClip clickSound;
 
     private bool isClosing = false;
+    private Coroutine closeCoroutine;
 
     private Vector3 savedPosition;
 
-    public Vector3 SavedPosition => savedPosition;
+    public void SaveState()
+    {
+        if (window == null) return;
 
-    private void OnEnable()
+        savedPosition = window.position;
+    }
+
+
+    public void RestoreState()
     {
         isClosing = false;
 
-        if (window != null)
-            window.localScale = Vector3.one;
-
-        if (canvasGroup != null)
+        if (closeCoroutine != null)
         {
-            canvasGroup.alpha = 1f;
-            canvasGroup.interactable = true;
-            canvasGroup.blocksRaycasts = true;
+            StopCoroutine(closeCoroutine);
+            closeCoroutine = null;
         }
 
-        // 通常画像を表示
+        if (window != null)
+            savedPosition = window.position;
+
+        // 通常画像に戻す
         if (normalImage != null)
             normalImage.enabled = true;
 
-        // 赤い画像を非表示
+        // ホバー画像を非表示にする
         if (hoverImage != null)
             hoverImage.enabled = false;
     }
 
-    // クリックで閉じる
+    private void OnEnable()
+    {
+        if (normalImage != null)
+            normalImage.enabled = true;
+
+        if (hoverImage != null)
+            hoverImage.enabled = false;
+    }
+
     public void OnPointerClick(PointerEventData eventData)
     {
         if (isClosing) return;
 
-        // クリック音を再生
         if (audioSource != null && clickSound != null)
-        {
             audioSource.PlayOneShot(clickSound);
-        }
 
-        StartCoroutine(CloseAnimation());
+        closeCoroutine = StartCoroutine(CloseAnimation());
     }
 
-    // マウスを乗せたとき
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (isClosing) return;
@@ -82,7 +95,6 @@ public class WindowClose : MonoBehaviour,
             hoverImage.enabled = true;
     }
 
-    // マウスを外したとき
     public void OnPointerExit(PointerEventData eventData)
     {
         if (isClosing) return;
@@ -99,13 +111,13 @@ public class WindowClose : MonoBehaviour,
         isClosing = true;
 
         Vector3 startPosition = window.position;
-
-        // 閉じる前の位置を保存
         savedPosition = startPosition;
+
+        if (openController != null)
+            openController.SaveWindowPosition(savedPosition);
 
         Vector3 startScale = window.localScale;
 
-        // 縮小先の中心座標を取得
         Vector3[] corners = new Vector3[4];
         mainWindowCenter.GetWorldCorners(corners);
 
@@ -121,32 +133,21 @@ public class WindowClose : MonoBehaviour,
         {
             timer += Time.unscaledDeltaTime;
 
-            float t = Mathf.Clamp01(
-                timer / closeDuration
-            );
-
+            float t = Mathf.Clamp01(timer / closeDuration);
             float smooth = Mathf.SmoothStep(0f, 1f, t);
 
-            // 中心に移動
             window.position = Vector3.Lerp(
-                startPosition,
-                targetPosition,
-                smooth
-            );
+                startPosition, targetPosition, smooth);
 
-            // 縮小
             window.localScale = Vector3.Lerp(
-                startScale,
-                Vector3.zero,
-                smooth
-            );
+                startScale, Vector3.zero, smooth);
 
-            // フェードアウト
             canvasGroup.alpha = 1f - smooth;
 
             yield return null;
         }
 
         window.gameObject.SetActive(false);
+        closeCoroutine = null;
     }
 }
