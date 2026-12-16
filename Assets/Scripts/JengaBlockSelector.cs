@@ -99,18 +99,16 @@ public class JengaBlockSelector : MonoBehaviour
         draggingRigidbody = block.GetComponent<Rigidbody>();
 
         if (draggingRigidbody == null)
-        {
-            Debug.LogWarning("ブロックにRigidbodyがありません！");
             return;
-        }
 
         originalIsKinematic = draggingRigidbody.isKinematic;
         originalUseGravity = draggingRigidbody.useGravity;
 
-        // つかんでいる間は物理演算を停止
+        // 速度をリセット
         draggingRigidbody.linearVelocity = Vector3.zero;
         draggingRigidbody.angularVelocity = Vector3.zero;
 
+        // 物理演算を停止
         draggingRigidbody.isKinematic = true;
         draggingRigidbody.useGravity = false;
 

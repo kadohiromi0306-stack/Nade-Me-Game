@@ -2530,7 +2530,7 @@ MonoBehaviour:
   boardDepth: 0.107
   offsetX: 0
   offsetZ: 0
-  stoneHeight: -0.0019
+  stoneHeight: -0.001
   stonePrefab: {fileID: 1036516358884708694, guid: f78b8b9653cc43e45a89821abae25f45, type: 3}
   stonesParent: {fileID: 1217425895}
   mainCamera: {fileID: 1808161420}
@@ -3438,6 +3438,10 @@ PrefabInstance:
     - target: {fileID: 1468784359069993404, guid: d8dfe51061e613646927c35a05bddbe6, type: 3}
       propertyPath: m_Name
       value: Board
+      objectReference: {fileID: 0}
+    - target: {fileID: 2245602120792544006, guid: d8dfe51061e613646927c35a05bddbe6, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2245602120792544006, guid: d8dfe51061e613646927c35a05bddbe6, type: 3}
       propertyPath: m_LocalPosition.x
